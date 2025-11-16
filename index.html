@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MovieScope – Movie Info Search App</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f9f9f9; }
+        h1, h2 { color: #333; }
+        input, button { padding: 5px; margin: 5px 0; }
+        .movie { border: 1px solid #ccc; padding: 10px; margin-bottom: 15px; display: flex; background: #fff; }
+        .movie img { width: 120px; margin-right: 15px; }
+        .movie-details { flex: 1; }
+        .watchlist-btn { margin-top: 10px; padding: 5px 10px; cursor: pointer; }
+        #watchlist { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>MovieScope – Movie Info Search App</h1>
+
+    <h2>Search Movies</h2>
+    <input type="text" id="titleInput" placeholder="Title">
+    <input type="text" id="yearInput" placeholder="Year (optional)">
+    <button onclick="searchMovie()">Search</button>
+
+    <div id="searchResults"></div>
+
+    <h2>My Watchlist</h2>
+    <div id="watchlist"></div>
+
+    <script>
+        const OMDB_API_KEY = "f3db5bfe"; // Replace with your OMDb API key
+
+        function getWatchlist() {
+            const list = localStorage.getItem("watchlist");
+            return list ? JSON.parse(list) : [];
+        }
+
+        function saveToWatchlist(movie) {
+            const watchlist = getWatchlist();
+            // Avoid duplicates
+            if (!watchlist.find(m => m.imdbID === movie.imdbID)) {
+                watchlist.push(movie);
+                localStorage.setItem("watchlist", JSON.stringify(watchlist));
+                renderWatchlist();
+            } else {
+                alert("Movie already in watchlist!");
+            }
+        }
+
+        function renderWatchlist() {
+            const watchlistDiv = document.getElementById("watchlist");
+            const watchlist = getWatchlist();
+            watchlistDiv.innerHTML = "";
+            if (watchlist.length === 0) {
+                watchlistDiv.textContent = "Your watchlist is empty.";
+                return;
+            }
+            watchlist.forEach(movie => {
+                const div = document.createElement("div");
+                div.classList.add("movie");
+                div.innerHTML = `
+                    <img src="${movie.Poster !== "N/A" ? movie.Poster : 'https://via.placeholder.com/120x180'}" alt="${movie.Title}">
+                    <div class="movie-details">
+                        <h3>${movie.Title} (${movie.Year})</h3>
+                        <p><strong>Genre:</strong> ${movie.Genre}</p>
+                        <p><strong>Director:</strong> ${movie.Director}</p>
+                        <p><strong>IMDb Rating:</strong> ${movie.imdbRating}</p>
+                    </div>
+                `;
+                watchlistDiv.appendChild(div);
+            });
+        }
+
+        async function searchMovie() {
+            const title = document.getElementById("titleInput").value.trim();
+            const year = document.getElementById("yearInput").value.trim();
+            const resultsDiv = document.getElementById("searchResults");
+            resultsDiv.innerHTML = "";
+
+            if (!title) {
+                resultsDiv.textContent = "Please enter a movie title.";
+                return;
+            }
+
+            let url = `https://www.omdbapi.com/?apikey=${OMDB_API_KEY}&t=${encodeURIComponent(title)}`;
+            if (year) url += `&y=${encodeURIComponent(year)}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.Response === "True") {
+                    const div = document.createElement("div");
+                    div.classList.add("movie");
+                    div.innerHTML = `
+                        <img src="${data.Poster !== "N/A" ? data.Poster : 'https://via.placeholder.com/120x180'}" alt="${data.Title}">
+                        <div class="movie-details">
+                            <h3>${data.Title} (${data.Year})</h3>
+                            <p><strong>Genre:</strong> ${data.Genre}</p>
+                            <p><strong>Director:</strong> ${data.Director}</p>
+                            <p><strong>IMDb Rating:</strong> ${data.imdbRating}</p>
+                            <button class="watchlist-btn" onclick='saveToWatchlist(${JSON.stringify(data)})'>Add to Watchlist</button>
+                        </div>
+                    `;
+                    resultsDiv.appendChild(div);
+                } else {
+                    resultsDiv.textContent = "Movie not found!";
+                }
+            } catch (error) {
+                console.error(error);
+                resultsDiv.textContent = "Error fetching movie data. Please try again later.";
+            }
+        }
+
+        // Render watchlist on page load
+        renderWatchlist();
+    </script>
+</body>
+</html>
